@@ -335,8 +335,21 @@ public class XStream {
 
     private static final String ANNOTATION_MAPPER_TYPE = "com.thoughtworks.xstream.mapper.AnnotationMapper";
     private static final Pattern IGNORE_ALL = Pattern.compile(".*");
+    private static final Pattern GETTER_SETTER_REFLECTION = Pattern.compile(".*\\$GetterSetterReflection");
+    private static final Pattern PRIVILEGED_GETTER = Pattern.compile(".*\\$PrivilegedGetter");
+    private static final Pattern LAZY_ENUMERATORS = Pattern.compile(".*\\.Lazy(?:Search)?Enumeration.*");
     private static final Pattern LAZY_ITERATORS = Pattern.compile(".*\\$LazyIterator");
+    private static final Pattern JAXWS_ITERATORS = Pattern.compile(".*\\$ServiceNameIterator");
+    private static final Pattern JAVAFX_OBSERVABLE_LIST__ = Pattern.compile(
+        "javafx\\.collections\\.ObservableList\\$.*");
     private static final Pattern JAVAX_CRYPTO = Pattern.compile("javax\\.crypto\\..*");
+    private static final Pattern JAVA_RMI = Pattern.compile("(?:java|sun)\\.rmi\\..*");
+    private static final Pattern BCEL_CL = Pattern.compile(".*\\.bcel\\..*\\.util\\.ClassLoader");
+    private static final Pattern JAXWS_CLIENT_SEI = Pattern.compile(".*\\.ws\\.client\\.sei\\..*");
+    private static final Pattern PROXY_LAZY_VALUE = Pattern.compile(".*\\$ProxyLazyValue");
+    private static final Pattern JNDI_ENUMERATORS = Pattern.compile("com\\.sun\\.jndi\\..*Enumerat(?:ion|or)");
+    private static final Pattern URL_DATA = Pattern.compile(".*\\$URLData");
+    private static final Pattern XSLTC_TEMPLATES = Pattern.compile(".*\\.xsltc\\.trax\\.TemplatesImpl");
 
     /**
      * Constructs a default XStream.
@@ -642,10 +655,35 @@ public class XStream {
         }
 
         addPermission(AnyTypePermission.ANY);
-        denyTypes(new String[]{"java.beans.EventHandler"});
-        denyTypesByRegExp(new Pattern[]{LAZY_ITERATORS, JAVAX_CRYPTO});
+        denyTypes(new String[]{
+            "java.beans.EventHandler", //
+            "java.lang.ProcessBuilder", //
+            "javax.imageio.ImageIO$ContainsFilter", //
+            "jdk.nashorn.internal.objects.NativeString", //
+            "com.sun.corba.se.impl.activation.ServerTableEntry", //
+            "com.sun.tools.javac.processing.JavacProcessingEnvironment$NameProcessIterator", //
+            "sun.awt.datatransfer.DataTransferer$IndexOrderComparator", //
+            "sun.swing.SwingLazyValue"});
+        denyTypesByRegExp(new Pattern[]{
+            LAZY_ITERATORS, LAZY_ENUMERATORS, GETTER_SETTER_REFLECTION, PRIVILEGED_GETTER, JAVA_RMI, JAVAX_CRYPTO,
+            JAXWS_ITERATORS, JAVAFX_OBSERVABLE_LIST__, BCEL_CL});
+        denyTypeHierarchy(InputStream.class);
+        denyTypeHierarchyDynamically("java.nio.channels.Channel");
+        denyTypeHierarchyDynamically("javax.activation.DataSource");
+        denyTypeHierarchyDynamically("javax.sql.rowset.BaseRowSet");
         allowTypeHierarchy(Exception.class);
+        // denied after the Exception hierarchy has been allowed, so that these types are rejected in any case
+        denyTypesByWildcard(new String[]{"sun.reflect.**", "sun.tracing.**", "com.sun.corba.**"});
+        denyTypesByRegExp(new Pattern[]{
+            JAXWS_CLIENT_SEI, PROXY_LAZY_VALUE, JNDI_ENUMERATORS, URL_DATA, XSLTC_TEMPLATES});
         securityInitialized = false;
+    }
+
+    private void denyTypeHierarchyDynamically(String className) {
+        Class type = JVM.loadClassForName(className);
+        if (type != null) {
+            denyTypeHierarchy(type);
+        }
     }
 
     /**
